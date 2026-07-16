@@ -2,16 +2,16 @@
 """
 dir_fuzz.py - Descobre rotas/arquivos de um servidor web por força de wordlist.
 
-USO ÉTICO: só rode contra alvos seus ou com autorização. Aqui, contra a API do
-laboratório (http://localhost:8000).
+USO ÉTICO: só rode contra alvos seus ou com autorização. O alvo de treino é a
+API de laboratório (http://localhost:8000); veja o README.
 
 Ideia: para cada palavra da lista, montar a URL base + palavra e fazer uma
 requisição. Códigos diferentes de 404 sugerem que a rota EXISTE (200 = achou,
 401/403 = existe mas protegida, 405 = existe mas outro método). É assim que
 ferramentas como gobuster/ffuf encontram páginas "escondidas".
 
-Exemplo (a wordlist do laboratório fica em ../../lab-api/wordlists/comum.txt):
-    python dir_fuzz.py http://localhost:8000 ../../lab-api/wordlists/comum.txt
+Exemplo (uma wordlist inicial vem em wordlists/comum.txt):
+    python dir_fuzz.py http://localhost:8000 wordlists/comum.txt
 """
 
 import sys

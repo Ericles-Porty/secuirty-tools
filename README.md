@@ -1,36 +1,46 @@
-# Ferramentas em Python - Aula 19
+# Ferramentas de Segurança em Python
 
-Código completo das três ferramentas criadas na Aula 19 (Criando suas próprias
-ferramentas). Cada script é a versão executável do "núcleo" mostrado nos slides,
-com CLI, tratamento de erro e aviso de uso.
+Três ferramentas ofensivas didáticas, escritas em **Python puro** — usam
+**apenas a biblioteca padrão**, nada para instalar. Cada uma reimplementa, em
+poucas linhas, o núcleo de uma ferramenta clássica de pentest, para você
+entender *por dentro* o que elas fazem:
 
-Todas usam **apenas a biblioteca padrão** do Python (nada para instalar).
+| Script           | O que faz                          | Equivalente de mercado |
+|------------------|------------------------------------|------------------------|
+| `port_scan.py`   | Scanner de portas TCP              | nmap                   |
+| `dir_fuzz.py`    | Descobre rotas/arquivos web        | gobuster / ffuf        |
+| `brute_login.py` | Brute-force de senha em login      | hydra                  |
 
-> ⚠️ **Uso ético:** rode só contra alvos seus ou com autorização por escrito.
-> Aqui, o alvo é sempre a API de laboratório em `http://localhost:8000`.
+> ⚠️ **Uso ético:** rode **apenas** contra alvos seus ou com autorização por
+> escrito. Varredura, fuzzing ou brute-force em sistemas de terceiros sem
+> permissão é crime.
 
-## Requisitos
+## O alvo de treino (lab-api)
 
-- Python 3.10 ou superior (os scripts usam anotações como `int | None`).
-- Para o `dir_fuzz.py` e o `brute_login.py`: o lab-api no ar.
+Estas ferramentas foram feitas para atacar uma **API de laboratório
+propositalmente vulnerável** (exercícios do OWASP Top 10), que roda em
+`http://localhost:8000`. Essa API **não faz parte deste repositório** — ela vive
+no repositório do curso, na pasta `2026.1/lab-api`:
 
-## Subindo o alvo (lab-api)
+<https://github.com/Ericles-Porty/aulas-auditoria-e-seguranca-de-sistemas>
 
-Numa aba, a partir da raiz do repositório:
+Para subir o alvo, siga o README de lá. Em resumo, dentro da pasta `lab-api`:
 
 ```bash
-cd 2026.1/lab-api
 pip install -r requirements.txt
 uvicorn main:app --reload
 ```
 
-Deixe rodando e, noutra aba, entre na pasta dos scripts:
+Com o alvo no ar em `http://localhost:8000`, rode os scripts deste repositório.
+Você também pode apontá-los para **qualquer alvo seu** (um host, uma URL, um
+formulário de login).
 
-```bash
-cd 2026.1/19-criando-ferramentas/scripts
-```
+## Requisitos
 
-## 1. port_scan.py - scanner de portas
+- **Python 3.10 ou superior** (os scripts usam anotações como `int | None`).
+- Nenhuma dependência externa.
+
+## 1. port_scan.py — scanner de portas
 
 Para cada porta do intervalo, tenta abrir uma conexão TCP; se o `connect`
 tiver sucesso, a porta está aberta. Usa threads para testar em paralelo.
@@ -49,12 +59,12 @@ $ python port_scan.py 127.0.0.1 8000 8010
 
 Sem argumentos, o padrão é `127.0.0.1` nas portas `1-1024`.
 
-## 2. dir_fuzz.py - fuzzer de diretórios
+## 2. dir_fuzz.py — fuzzer de diretórios
 
 Para cada palavra da wordlist, monta `base/palavra` e faz uma requisição.
 Respostas diferentes de `404` sugerem que a rota existe (`200` = achou,
-`401/403` = existe mas protegida, `405` = existe mas outro método). É o que
-o gobuster/ffuf fazem.
+`401/403` = existe mas protegida, `405` = existe mas outro método). É o que o
+gobuster/ffuf fazem. Uma wordlist inicial já vem em `wordlists/comum.txt`.
 
 ```bash
 python dir_fuzz.py <url_base> <wordlist>
@@ -63,7 +73,7 @@ python dir_fuzz.py <url_base> <wordlist>
 Exemplo e saída esperada:
 
 ```bash
-$ python dir_fuzz.py http://localhost:8000 ../../lab-api/wordlists/comum.txt
+$ python dir_fuzz.py http://localhost:8000 wordlists/comum.txt
 [*] Testando 22 caminhos em http://localhost:8000
 
 [+] 200  /docs
@@ -71,17 +81,17 @@ $ python dir_fuzz.py http://localhost:8000 ../../lab-api/wordlists/comum.txt
 [+] 200  /openapi.json
 ```
 
-## 3. brute_login.py - brute-forcer de login
+## 3. brute_login.py — brute-forcer de login
 
-Testa uma lista de senhas comuns para um usuário no formulário de login.
-Detecta o sucesso pela resposta do servidor (`ok: true`). Rode a mesma
-ferramenta contra `/vuln/login` e `/seguro/login` para ver a diferença.
+Testa uma lista de senhas comuns (embutida no script) para um usuário no
+formulário de login. Detecta o sucesso pela resposta do servidor (campo
+`ok: true`).
 
 ```bash
 python brute_login.py <usuario> [url_do_login]
 ```
 
-Ataque na rota vulnerável (acha a senha, sem limite de tentativas):
+Contra uma rota sem proteção (acha a senha, sem limite de tentativas):
 
 ```bash
 $ python brute_login.py joao
@@ -91,7 +101,7 @@ $ python brute_login.py joao
 [+] SENHA ENCONTRADA: joao : 123456
 ```
 
-Mesmo ataque na rota segura (o rate limit bloqueia):
+Contra uma rota protegida por rate limit (o servidor bloqueia):
 
 ```bash
 $ python brute_login.py admin http://localhost:8000/seguro/login
@@ -100,15 +110,16 @@ $ python brute_login.py admin http://localhost:8000/seguro/login
 [!] 429 Too Many Requests - o servidor bloqueou (rate limit). Defesa funcionando!
 ```
 
-Sem o segundo argumento, o padrão é a rota `http://localhost:8000/vuln/login`.
+Sem o segundo argumento, o padrão é `http://localhost:8000/vuln/login`.
 
 ## Usuários de teste do lab-api
 
-| usuário | senha    | papel    |
-|---------|----------|----------|
-| admin   | admin123 | admin    |
-| joao    | 123456   | cliente  |
-| maria   | senha    | cliente  |
-| suporte | suporte  | suporte  |
+Se estiver usando a API de laboratório, estes são os usuários já cadastrados
+(senhas fracas de propósito, para o brute-force funcionar na demonstração):
 
-As senhas são fracas de propósito, para o brute-force funcionar na demonstração.
+| usuário | senha    | papel   |
+|---------|----------|---------|
+| admin   | admin123 | admin   |
+| joao    | 123456   | cliente |
+| maria   | senha    | cliente |
+| suporte | suporte  | suporte |
